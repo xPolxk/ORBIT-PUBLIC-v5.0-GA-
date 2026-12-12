@@ -1,0 +1,58 @@
+name: ORBIT 5.0.1 - Uninstaller candidate
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'uninstaller/**'
+      - '.github/workflows/uninstaller.yml'
+permissions:
+  contents: write
+concurrency:
+  group: orbit-uninstaller-candidate
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test and compile native x64 uninstaller only
+        shell: pwsh
+        run: |
+          $env:GO111MODULE='off'
+          $env:CGO_ENABLED='0'
+          go test -v ./uninstaller
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force candidate | Out-Null
+          go build -trimpath -ldflags "-H windowsgui -s -w" -o candidate/Uninstall.exe ./uninstaller
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $p=Start-Process -FilePath (Resolve-Path candidate/Uninstall.exe) -ArgumentList '--selftest' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+      - name: Patch original ZIP and verify Setup copy, privacy and every hash
+        shell: pwsh
+        run: |
+          $license=Join-Path (go env GOROOT) 'LICENSE'
+          python uninstaller/build_package.py candidate/Uninstall.exe "$license" candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-5.0.1-uninstaller-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish explicitly labelled test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag='v5.0.1-rc1'
+          gh release view $tag --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists; refusing to overwrite its files."; exit 1 }
+          gh release create $tag candidate/ORBIT_5.0.1_NEXUS_CANDIDAT.zip candidate/SHA256.txt candidate/AUDIT.json --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --prerelease --title "ORBIT 5.0.1 - Candidat desinstallation" --notes "MAIN original conserve ; ajout Uninstall.exe uniquement, sans recompilation du moteur. Windows x64, Setup initial peut necessiter Python. Tests du plan et integrite CI, retrait interactif reel a qualifier. Binaires non signes. Version interne historique inchangee. Pas une GA validee."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
