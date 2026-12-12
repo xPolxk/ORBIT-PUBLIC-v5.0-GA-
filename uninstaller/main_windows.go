@@ -9,6 +9,7 @@ import (
  "os"
  "os/exec"
  "path/filepath"
+ "runtime"
  "strings"
  "syscall"
  "time"
@@ -50,6 +51,7 @@ func recycle(path string)error{
  b,e:=syscall.UTF16FromString(path);if e!=nil{return e};b=append(b,0)
  op:=shellOp{Func:3,From:ptr(unsafe.Pointer(&b[0])),Flags:0x40|0x4000}
  r,_,_:=shell.NewProc("SHFileOperationW").Call(ptr(unsafe.Pointer(&op)))
+ runtime.KeepAlive(b)
  if r!=0||op.Aborted!=0{return fmt.Errorf("Suppression annulée ou incomplète (%d) : %s",r,path)}
  if ok,e:=exists(path);e!=nil||ok{return fmt.Errorf("Élément encore présent : %s",path)}
  return nil
@@ -103,6 +105,9 @@ func cleanup(self string){
  if e:=ps(code,fmt.Sprintf("ORBIT_UNINSTALL_PID=%d",os.Getpid()),"ORBIT_UNINSTALL_HELPER="+self).Start();e!=nil{warn("Le petit lanceur temporaire n'a pas pu être programmé pour le nettoyage : "+self)}
 }
 func run(root,self string){
+ // The data directory is shared by every installed copy; never remove a parent or child of it as an app root.
+ data:=filepath.Join(os.Getenv("LOCALAPPDATA"),"WindowsActivityExplorer")
+ if equal(root,data)||inside(root,data)||inside(data,root){warn("Le dossier programme chevauche les données ORBIT. Retrait automatique refusé.");return}
  if e:=verifyInstall(root,self,knownRoots());e!=nil{warn(e.Error());return}
  if !yes("Désinstaller O.R.B.I.T. ?\n\nDossier : "+root+"\n\nFermez ORBIT, ODK et Setup. Le dossier entier sera retiré, y compris les rapports ODK qui s'y trouvent. Copiez d'abord vos fichiers personnels éventuels.\n\nOui : continuer. Non : annuler."){return}
  choice:=msg("Choisissez le mode de désinstallation.\n\nOui : complète (logiciel + historique, réglages et données ORBIT de ce compte, partagés entre toutes les versions).\n\nNon : standard (logiciel + raccourci uniquement, données AppData conservées).\n\nAnnuler : ne rien supprimer.",0x23|0x300)
