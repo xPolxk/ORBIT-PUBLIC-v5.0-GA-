@@ -1,0 +1,10 @@
+﻿O.R.B.I.T. 5.0 NEXUS — PUBLIC-BIS.3 / ODK 1.4.18
+
+1. Extrayez le ZIP complet dans un nouveau dossier. Fermez l'ancienne instance ORBIT via Quitter dans la zone de notification. Sauvegardez vos données locales si vous souhaitez les conserver.
+2. Double-cliquez sur Setup.exe. Choisissez de préparer le dossier extrait (par défaut) ou un nouveau dossier. Ne choisissez pas un dossier existant d'une autre version. Le raccourci Bureau est facultatif.
+3. La préparation utilise le SETUP modulaire existant. Les pourcentages représentent les étapes achevées, non une estimation du temps restant. La première préparation de ce candidat de test exige Windows x64, Python 3.11+ avec Tk et éventuellement un accès à Internet pour les dépendances Python déclarées. Ne désactivez pas SmartScreen ni l'antivirus. Les nouveaux lanceurs ne sont pas signés.
+4. À la fin, lancez ORBIT.exe. Aucun Python externe n'est requis pour le fonctionnement du moteur compilé. ODK reste facultatif et utilise Python pour ses tests.
+5. Ouvrez Paramètres pour contrôler les sources, le journal, les exclusions et la synchronisation Chrome. Les données existantes et les autorisations sont conservées. Aucune collecte n'est déclenchée par l'installation elle-même.
+6. Pour retirer l'application, quittez ORBIT puis supprimez son dossier et le raccourci si créé. L'historique et les réglages existants sont conservés dans le dossier WindowsActivityExplorer sous %LOCALAPPDATA% (ou à l'emplacement de base configuré). Leur suppression est distincte : ne supprimez ce dossier qu'après sauvegarde et consentement explicite. Aucun service Windows ni élévation de privilèges n'est ajouté par ce SETUP.
+
+Cette livraison est un candidat de test, pas une version GA signée ni une installation autonome qualifiée sans Python. Les binaires x64 de lancement ont été compilés sous Linux et doivent être testés sous Windows. Les anciens fichiers de développement et les rapports personnels ne sont pas livrés. Les empreintes vérifient l'intégrité, pas l'identité de l'éditeur.

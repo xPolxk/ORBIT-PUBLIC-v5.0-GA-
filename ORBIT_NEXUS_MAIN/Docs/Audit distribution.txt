@@ -1,0 +1,1 @@
+﻿Contrôle automatique du paquet source : 295 fichiers inspectés avant ajout du rapport et du manifeste. Aucun signal sur les formats de secrets recherchés. Aucune base personnelle, archive imbriquée, journal brut ni lien autorisé. Contrôle non exhaustif.

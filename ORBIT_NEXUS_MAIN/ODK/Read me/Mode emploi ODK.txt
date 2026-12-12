@@ -1,0 +1,9 @@
+﻿ODK — mode d'emploi
+
+Après avoir préparé ORBIT, ouvrez ODK.exe dans le dossier ODK. Choisissez la campagne Complet, puis lancez le diagnostic. La validation de votre historique réel est facultative : elle utilise une copie locale temporaire, ORBIT fermé. N'activez cette option que si vous le souhaitez. Ne partagez jamais cette copie.
+
+Les résultats apparaissent dans ODK/Rapport ODK. Le ZIP A_TRANSMETTRE.zip contient uniquement les rapports structurés, un résumé lisible et les instructions destinées à l'IA. Les journaux bruts restent privés. Si un contrôle détecte une donnée sensible potentielle, la publication du ZIP est refusée ; ne transmettez pas un rapport ancien ou un journal brut à sa place.
+
+Vous pouvez examiner et transmettre volontairement A_TRANSMETTRE.zip à ChatGPT ou Claude. Si votre offre gratuite ne permet pas de joindre un ZIP, ouvrez-le localement et copiez d'abord RESUME.txt et INSTRUCTIONS_IA.txt ; joignez ODK_RAPPORT.json ou copiez uniquement les sections nécessaires si l'IA demande des détails. Aucun abonnement payant n'est nécessaire pour lire les textes. Les limites de pièces jointes dépendent de l'offre.
+
+OK : contrôle réussi. ECHEC : anomalie à analyser. NON_EXECUTE : non validé, pas nécessairement un défaut. PARTIEL : certaines preuves restent manquantes. Les tests de laboratoire ne constituent pas une qualification native intégrale. Le rapport ODK ne contient pas l'historique à analyser et n'est jamais envoyé automatiquement.

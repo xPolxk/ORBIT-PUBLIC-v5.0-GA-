@@ -1,0 +1,8 @@
+12 décembre 2026 — contrôle du candidat source exact
+Linux / Python 3.13.5 : 1267 tests réussis, 0 échec, 0 ignoré, 19,697 s (2 processus).
+297 fichiers inspectés par le filtre de confidentialité existant : aucun signal sur les motifs recherchés (non exhaustif).
+296 fichiers du manifeste vérifiés + manifeste.
+Lanceur de production externe : extraction du candidat, refus d'un chemin ZIP dangereux, audit d'une roue fictive, refus de modification d'empreinte, refus de production sous Linux : OK.
+Dernier ODK Windows : 1262 réussis, 5 ignorés, 0 échec. Runtime construit, non importé.
+4 omissions Windows concernent des liens ; 1 test concerne seulement un autre OS.
+Le nouveau lanceur de production n'a pas été exécuté sous Windows. Aucun paquet autonome réel n'est présent, aucune validation hors ligne ni publication GA n'a été effectuée.

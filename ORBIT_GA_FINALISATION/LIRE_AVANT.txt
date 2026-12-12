@@ -1,0 +1,29 @@
+ORBIT 5.0 NEXUS — FINALISATION GA (12 décembre 2026)
+
+Le ZIP source fourni est le candidat exact déjà qualifié en partie sous Windows.
+Ce kit ne le modifie pas. Il ne contient pas encore le runtime autonome produit.
+
+1. Sur un Windows x64 de production propre (de préférence VM), installer CPython
+   officiel x64 3.13.2 avec Tcl/Tk, pip, venv et le lanceur py. Le producteur a
+   besoin d'Internet pour les dépendances. Les destinataires n'en auront pas besoin.
+2. Extraire entièrement ce kit, double-cliquer sur PRODUIRE_GA.bat. Le script
+   vérifie le ZIP source, utilise le constructeur existant sur des copies jetables,
+   puis vérifie toutes les empreintes du paquet autonome et inventorie ses roues.
+   Aucun dépôt, historique personnel ou service distant n'est modifié.
+3. En cas de succès, ouvrir RESULTATS_GA : ZIP autonome candidat, SHA256.txt et
+   AUDIT_AUTONOME.json. En cas d'échec, ne rien publier. Le journal de console peut
+   contenir des chemins locaux : ne pas le partager sans relecture.
+4. Sur une deuxième VM Windows propre sans Python externe (ni réseau), extraire
+   le ZIP autonome, lancer Setup.exe puis ORBIT.exe et ODK/ODK.exe (Complet).
+   Confirmer dans BUILD_RESUME.json : runtime_imported=true, mode runtime_import,
+   et autotest_exe_ok=true. Ne pas réutiliser un rapport ODK antérieur.
+5. Compléter VALIDATION_WINDOWS.txt et transmettre le ZIP ODK volontairement,
+   avec AUDIT_AUTONOME.json et les résultats manuels, après relecture. Ne pas
+   transmettre la base d'historique, les journaux bruts ou des identifiants.
+6. Revoir les licences et notices réelles de CPython, Qt/PySide/Shiboken,
+   PyInstaller et toutes les dépendances embarquées, ainsi que les notices Go et
+   les droits de redistribution des assets/logo. L'inventaire des roues n'est
+   pas une validation juridique. La licence de distribution ORBIT est à définir
+   si nécessaire. Les lanceurs ne sont pas signés : ne pas contourner SmartScreen.
+
+Pas de publication GA tant que le paquet exact n'a pas passé la validation.

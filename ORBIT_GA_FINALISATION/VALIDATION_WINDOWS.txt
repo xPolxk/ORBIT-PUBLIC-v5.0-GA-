@@ -1,0 +1,28 @@
+ORBIT 5.0 NEXUS — DERNIÈRES PREUVES (à compléter OK / ECHEC / NON TESTE)
+Windows version/build :
+Python externe absent :
+Réseau coupé pendant la validation :
+SHA-256 du ZIP autonome :
+
+[ ] Setup : trois écrans, logo, choix destination et progression réelle
+[ ] Runtime importé (BUILD_RESUME.json : runtime_imported=true)
+[ ] ORBIT.exe : démarrage, splash transparent 2 secondes, fenêtre principale
+[ ] Glass : arrondis opaque, transparent, flouté (Glass activé)
+[ ] Redimensionnement 8 directions dans les trois modes
+[ ] Maximisation/restauration et mémorisation géométrie
+[ ] Croix : réduction en notification et collecte toujours active
+[ ] Quitter depuis notification : arrêt complet
+[ ] Historique : périodes 2H/4H/6H/12H/24H, filtres archives
+[ ] Chrome consentement : URL et téléchargement fictifs, délai, filtrage secrets fictifs
+[ ] ODK Complet hors ligne, aucune dépendance téléchargée
+[ ] Tests liens symboliques : capacité présente sur la VM, exécuter ODK sans élévation
+[ ] Vérification du refus de destination déjà existante
+[ ] Retrait du dossier après Quitter, données conservées, raccourci facultatif
+[ ] Licences et notices du paquet réellement produit examinées
+[ ] Confidentialité du paquet et du rapport vérifiée
+[ ] Signature ou politique de distribution non signée explicitement acceptée
+
+Les quatre tests Windows de liens symboliques doivent être qualifiés dans un
+contexte autorisé (VM de test configurée pour cela) ; le test non-Windows reste
+hors périmètre Windows et doit être documenté, pas compté comme réussite.
+Notes / anomalies :

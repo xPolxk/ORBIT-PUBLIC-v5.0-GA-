@@ -1,0 +1,17 @@
+﻿RECETTE DE QUALIFICATION PUBLIC-BIS.3 / ODK 1.4.18
+
+A. Candidat source (Windows x64, Python 3.11+ avec Tk).
+1. Extraire entièrement dans un dossier neuf, idéalement avec espaces et accents. Arrêter l’ancienne instance via Quitter. Ne pas supprimer l’historique.
+2. Double-cliquer sur Setup.exe. Vérifier les trois écrans du Setup natif, le véritable logo sur chacun, l’absence de console, la progression réelle et la sélection du dossier. Les étapes ne sont pas navigables pendant l’installation réelle ; aucun bouton de simulation ne subsiste. Tester un dossier déjà existant : refus sans modification. Ne pas lancer ORBIT à la fin lors du premier test.
+3. Vérifier ORBIT.exe et les quatre dossiers racine. Lancer ORBIT depuis ORBIT.exe à la racine : animation transparente (2 s maximum cible), sans ancien panneau noir. Tester les arrondis en verre transparent, flouté et opaque avec Glass activé, ainsi que le redimensionnement par les huit bords/coins, puis fermer la fenêtre : icône de notification et journal toujours actifs. Quitter réellement depuis la zone de notification. Vérifier les périodes 2H–24H et les filtres Archives.
+4. Activer Chrome avec consentement, choisir le niveau d’URL, ouvrir des pages de test et télécharger un fichier non sensible. Vérifier délai de collecte, fichier téléchargé et filtrage des paramètres sensibles fictifs. Ne jamais tester avec de vrais secrets.
+5. Lancer ODK/ODK.exe, choisir Complet, ne pas activer la validation de données réelles si inutile. Transmettre uniquement ODK/Rapport ODK/A_TRANSMETTRE.zip après lecture. Noter les anomalies manuelles séparément. Un contrôle ignoré ne vaut pas réussite.
+
+B. Production du candidat autonome (développeur, VM Windows x64 jetable).
+Installer une distribution officielle CPython x64 propre avec Tcl/Tk, pip et venv (même version que le producteur). Conserver sa licence. Ne pas utiliser un environnement virtuel ni un Python contenant des données personnelles. Depuis le dossier public extrait, exécuter dans PowerShell :
+  py -3 -c "import sys; print(sys.base_prefix)"
+  py -3 Script/Composants/scripts/public_release/standalone.py --python-home "CHEMIN_CPYTHON_PROPRE" --output "C:\build\ORBIT_AUTONOME.zip"
+Le producteur télécharge les roues épinglées et leurs dépendances résolues, compile et qualifie le runtime sur une copie isolée, exporte seulement les composants natifs vérifiés, puis vérifie la préparation d’une deuxième copie avec le Python et les roues inclus. Aucun rapport privé, venv local ou base d’activité n’est exporté. Les empreintes ne garantissent pas la provenance. Vérifier les licences et l’origine des composants tiers avant publication.
+
+C. Qualification autonome finale (autre VM Windows x64 propre, sans Python système).
+Couper le réseau, extraire le candidat autonome intégralement, double-cliquer sur Setup.exe et répéter A. Vérifier que le runtime est importé, que PyInstaller n’est pas relancé, et que ODK fonctionne sans téléchargement. Contrôler le retrait du dossier après Quitter, la conservation de l’historique et le raccourci facultatif. Ne pas désactiver SmartScreen ni l’antivirus. La signature Authenticode n’est pas fournie. Ne prononcer le GO qu’après ces preuves et la revue du paquet autonome.
