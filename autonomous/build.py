@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 EXPECTED='9e82a16e05b3d910cc198f6f8b3dd6488373e001d9f4cb24baab03c28b591af4'
-NAME='ORBIT_5.0.1_NEXUS_AUTONOME.zip'
+NAME='ORBIT_5.0.1_NEXUS_AUTONOME_RC3.zip'
 MANIFEST='Script/PUBLIC_MANIFEST.json'
 SOURCE_ROOT='ORBIT_NEXUS_MAIN'
 def digest(path):
@@ -60,6 +60,70 @@ def build(source,python_home,output):
         layout=comp/'scripts/public_release/layout.py'
         patch(producer,"'PUBLIC-BIS.3-AUTONOME'","('PUBLIC-5.0.1-AUTONOME' if 'Uninstall.exe' in original else 'PUBLIC-BIS.3-AUTONOME')")
         patch(layout,"data.get('candidate')=='PUBLIC-5.0.1-CANDIDATE'","data.get('candidate') in ('PUBLIC-5.0.1-CANDIDATE','PUBLIC-5.0.1-AUTONOME')")
+        modular=comp/'scripts/setup_modular.py'
+        gui=comp/'scripts/public_release/setup_gui.py'
+        tests=comp/'tests/test_setup_modular.py'
+        # Same-volume staging at the public root, instead of nesting a temporary
+        # directory + native-import under Script/Composants. Keep atomic rename.
+        patch(modular,"def deploy(root, log, tracker,",'''def import_workspace(root):
+    root=Path(root)
+    public=root.parent.parent
+    if (root.name=='Composants' and root.parent.name=='Script'
+            and (public/'Script/PUBLIC_MANIFEST.json').is_file()
+            and payload.plain(public,True) and payload.plain(root.parent,True)):
+        return public
+    return root
+
+
+def import_path_budget(root, seed):
+    """Conservative MAX_PATH guard; no registry write or long-path opt-in."""
+    root=Path(root).resolve()
+    work=import_workspace(root)
+    candidate=work/('.o-'+'x'*8)/'native-import'
+    final=root/RUNTIME
+    record=payload.read_json(Path(seed)/payload.RUNTIME,2*1024*1024)
+    native=record.get('native_files')
+    if not isinstance(native,dict):
+        raise ValueError('Inventaire runtime invalide.')
+    names=payload.inventory(root,source=True)
+    tails=[Path(n) for n in native]
+    tails.extend(Path(payload.PAYLOADS)/('x'*64)/n for n in [*names,'manifest.json'])
+    # The payload's internal .stage temporary path is shorter than its 64-char ID.
+    paths=[base/tail for base in (candidate,final) for tail in tails]
+    # Count UTF-16 code units, not Python codepoints; reserve directory headroom.
+    longest=max((len(str(p).encode('utf-16-le','surrogatepass'))//2 for p in paths),default=0)
+    if os.name=='nt' and longest>=248:
+        raise ValueError('Chemin ORBIT trop long pour Windows. Choisissez un dossier court, par exemple ORBIT directement dans votre dossier utilisateur. Aucune modification du registre n est requise.')
+    return longest
+
+
+def deploy(root, log, tracker,''')
+        patch(modular,"    with tempfile.TemporaryDirectory(prefix='.orbit-modular-',dir=root) as tmp:\n        work=Path(tmp)","    if seed is not None: import_path_budget(root,seed)\n    with tempfile.TemporaryDirectory(prefix='.o-' if seed is not None else '.orbit-modular-',dir=import_workspace(root) if seed is not None else root) as tmp:\n        work=Path(tmp)")
+        # Report the precise reason directly in the existing native Setup dialog.
+        patch(gui,"    root=dest/'Script/Composants'; emit('backend','Préparation et vérification des composants',0,7)","    root=dest/'Script/Composants'; emit('backend','Préparation et vérification des composants',0,7)\n    if (dest/'Script/RuntimeSeed').is_dir() and not (root/'ORBIT_RUNTIME').exists():\n        from scripts.setup_modular import import_path_budget\n        import_path_budget(root,dest/'Script/RuntimeSeed')")
+        # Retain all historical tests. Add a regression for the shorter staging
+        # path and the refusal of an overlong final path, independent of registry.
+        with tests.open('a',encoding='utf-8') as stream:
+            stream.write("""\n\nclass PublicImportPaths(unittest.TestCase):
+    def test_public_workspace_and_final_budget(self):
+        import json
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as t:
+            public=Path(t).resolve()/'ORBIT'
+            root=public/'Script/Composants'
+            root.mkdir(parents=True)
+            (public/'Script/PUBLIC_MANIFEST.json').write_text('{}')
+            self.assertEqual(m.import_workspace(root),public)
+            seed=public/'Script/RuntimeSeed'; seed.mkdir()
+            (seed/payload.RUNTIME).write_text(json.dumps({'native_files':{'ORBIT-RD.exe':'fixture'}}))
+            with patch.object(payload,'inventory',return_value={'orbit/ui/main.py':None}):
+                self.assertLess(m.import_path_budget(root,seed),248)
+            if sys.platform=='win32':
+                with patch.object(payload,'inventory',return_value={'orbit/'+('x'*180)+'.py':None}):
+                    with self.assertRaisesRegex(ValueError,'Chemin ORBIT trop long'):
+                        m.import_path_budget(root,seed)
+\n""")
+        patch(producer,"prefix='orbit-public-producer-'","prefix='o-'")
         # Keep the native GUI unchanged, exercise the same Python backend and require
         # its genuine success event. Then prepare the actual ODK venv without PyPI.
         patch(producer,"        run(setup_args(receiver),root,env)\n        publish_launcher(receiver)",'''        # Avoid external Python and pip executable discovery; only the Windows
@@ -79,9 +143,9 @@ def build(source,python_home,output):
         print('RECEIVER_SETUP_AND_ODK_OK',flush=True)''')
         # Extend the original notice rather than losing the uninstall guidance.
         patch(producer,"        original['Read me/Bienvenue.txt']=",'''        with note.open('a',encoding='utf-8') as stream:
-            stream.write("\\n5.0.1 : Uninstall.exe est inclus. Quittez ORBIT et ODK, puis choisissez standard (conservation AppData) ou complete (retrait des donnees ORBIT identifiees de ce compte, avec confirmation). Sauvegardez vos rapports et exports. Les journaux Windows et donnees des navigateurs ne sont pas effaces. Les binaires ne sont pas signes. Le paquet est un candidat de qualification.\\n")
+            stream.write("\\n5.0.1 : Uninstall.exe est inclus. Quittez ORBIT et ODK, puis choisissez standard (conservation AppData) ou complete (retrait des donnees ORBIT identifiees de ce compte, avec confirmation). Sauvegardez vos rapports et exports. Les journaux Windows et donnees des navigateurs ne sont pas effaces. Les binaires ne sont pas signes. Le paquet est un candidat de qualification. Pour eviter la limite Windows des chemins, extraire dans un dossier court proche de votre profil utilisateur.\\n")
         original['Read me/Bienvenue.txt']=''')
-        for p in (producer,layout):
+        for p in (producer,layout,modular,gui,tests):
             n=p.relative_to(root).as_posix()
             inv['files'][n]={'bytes':p.stat().st_size,'sha256':digest(p)}
         (root/MANIFEST).write_text(json.dumps(inv,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -95,7 +159,7 @@ def build(source,python_home,output):
             p=final/n
             if p.stat().st_size!=e['bytes'] or digest(p)!=e['sha256']: raise ValueError('Final hash mismatch: '+n)
         changed={n for n,e in original.items() if files.get(n)!=e}
-        allowed={'Read me/Bienvenue.txt','Script/Composants/scripts/public_release/standalone.py','Script/Composants/scripts/public_release/layout.py'}
+        allowed={'Read me/Bienvenue.txt','Script/Composants/scripts/public_release/standalone.py','Script/Composants/scripts/public_release/layout.py','Script/Composants/scripts/setup_modular.py','Script/Composants/scripts/public_release/setup_gui.py','Script/Composants/tests/test_setup_modular.py'}
         if changed!=allowed: raise ValueError('Unexpected changes to RC1: '+str(changed))
         new=set(files)-set(original)
         if any(not n.startswith(('Script/Python/','Script/Wheels/','Script/RuntimeSeed/')) for n in new): raise ValueError('Unexpected packaged files')
