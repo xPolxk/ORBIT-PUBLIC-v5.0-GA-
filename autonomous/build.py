@@ -1,0 +1,106 @@
+"""Produce an autonomous 5.0.1 candidate from the exact published RC1 ZIP.
+Run only on a clean Windows x64 producer. Keep all app and GUI binaries intact.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+EXPECTED='9e82a16e05b3d910cc198f6f8b3dd6488373e001d9f4cb24baab03c28b591af4'
+NAME='ORBIT_5.0.1_NEXUS_AUTONOME.zip'
+MANIFEST='Script/PUBLIC_MANIFEST.json'
+SOURCE_ROOT='ORBIT_NEXUS_MAIN'
+def digest(path):
+    h=hashlib.sha256()
+    with path.open('rb') as f:
+        for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
+    return h.hexdigest()
+def patch(path,old,new):
+    s=path.read_text(encoding='utf-8')
+    if s.count(old)!=1: raise ValueError('Original producer contract changed: '+path.name)
+    path.write_text(s.replace(old,new,1),encoding='utf-8',newline='\n')
+def extract(archive,dest,root):
+    with zipfile.ZipFile(archive) as z:
+        seen=set()
+        for i in z.infolist():
+            p=PurePosixPath(i.filename)
+            if not p.parts or p.parts[0]!=root or '..' in p.parts or p.is_absolute() or '\\' in i.filename or ':' in i.filename or i.filename.casefold() in seen:
+                raise ValueError('Unsafe archive path')
+            seen.add(i.filename.casefold())
+        if z.testzip() is not None: raise ValueError('Invalid ZIP')
+        z.extractall(dest)
+    return dest/root
+def build(source,python_home,output):
+    if os.name!='nt' or sys.maxsize<=2**32: raise RuntimeError('Windows x64 required')
+    if digest(source)!=EXPECTED: raise ValueError('RC1 ZIP does not match the published digest')
+    output.mkdir(parents=True,exist_ok=True)
+    target=output/NAME
+    with tempfile.TemporaryDirectory(prefix='orbit-rc2-') as tmp:
+        base=Path(tmp); root=extract(source,base,SOURCE_ROOT)
+        comp=root/'Script/Composants'
+        inv=json.loads((root/MANIFEST).read_text(encoding='utf-8'))
+        original=dict(inv['files'])
+        for n,e in original.items():
+            p=root/n
+            if p.stat().st_size!=e['bytes'] or digest(p)!=e['sha256']: raise ValueError('RC1 component mismatch: '+n)
+        producer=comp/'scripts/public_release/standalone.py'
+        layout=comp/'scripts/public_release/layout.py'
+        patch(producer,"'PUBLIC-BIS.3-AUTONOME'","'PUBLIC-5.0.1-AUTONOME'")
+        patch(layout,"data.get('candidate')=='PUBLIC-5.0.1-CANDIDATE'","data.get('candidate') in ('PUBLIC-5.0.1-CANDIDATE','PUBLIC-5.0.1-AUTONOME')")
+        # Keep the native GUI unchanged, exercise the same Python backend and require
+        # its genuine success event. Then prepare the actual ODK venv without PyPI.
+        patch(producer,"        run(setup_args(receiver),root,env)\n        publish_launcher(receiver)",'''        # Avoid external Python and pip executable discovery; only the Windows
+        # system directory and our bundled Python are on PATH for the receiver.
+        env['PATH']=os.pathsep.join((str(receiver/'Script/Python'),str(Path(os.environ['SystemRoot'])/'System32'),os.environ['SystemRoot']))
+        env['PIP_NO_INDEX']='1'
+        env['PIP_FIND_LINKS']=(receiver/'Script/Wheels').resolve().as_uri()
+        env['PIP_DISABLE_PIP_VERSION_CHECK']='1'
+        run([receiver/'Script/Python/python.exe','-I','-u',root/'scripts/public_release/setup_gui.py','--native-install',receiver],root,env)
+        if not (receiver/'ORBIT.exe').is_file(): raise ValueError('Le backend natif n a pas active ORBIT.')
+        probe = "import sys,os; from pathlib import Path; sys.path.insert(0,str(Path.cwd())); from scripts import setup_modular as m; f=open(os.devnull,'w',encoding='utf-8'); p=m.prepare_python(Path.cwd(),f,include_odk=True); f.close(); print(p)"
+        run([receiver/'Script/Python/python.exe','-I','-c',probe],root,env)
+        venv=root/'.build-venv/Scripts/python.exe'
+        run([venv,'-I','-c','import PySide6,win32api,psutil,coverage,PyInstaller,tkinter; print("ODK_DEPENDENCIES_OK")'],root,env,120)
+        run([venv,root/'scripts/odk_gui_check.py'],root,env,60)
+        run([receiver/'Script/Python/python.exe','-I',root/'scripts/odk_entry.py','--version'],root,env,60)
+        print('RECEIVER_SETUP_AND_ODK_OK',flush=True)''')
+        # Extend the original notice rather than losing the uninstall guidance.
+        patch(producer,"        original['Read me/Bienvenue.txt']=",'''        with note.open('a',encoding='utf-8') as stream:
+            stream.write("\\n5.0.1 : Uninstall.exe est inclus. Quittez ORBIT et ODK, puis choisissez standard (conservation AppData) ou complete (retrait des donnees ORBIT identifiees de ce compte, avec confirmation). Sauvegardez vos rapports et exports. Les journaux Windows et donnees des navigateurs ne sont pas effaces. Les binaires ne sont pas signes. Le paquet est un candidat de qualification.\\n")
+        original['Read me/Bienvenue.txt']=''')
+        for p in (producer,layout):
+            n=p.relative_to(root).as_posix()
+            inv['files'][n]={'bytes':p.stat().st_size,'sha256':digest(p)}
+        (root/MANIFEST).write_text(json.dumps(inv,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        subprocess.run([sys.executable,'-X','utf8',str(producer),'--python-home',str(python_home),'--output',str(target)],cwd=comp,check=True,timeout=3300)
+        final=extract(target,base/'audit','ORBIT_PUBLIC_AUTONOME')
+        m=json.loads((final/MANIFEST).read_text(encoding='utf-8'))
+        files=m['files']
+        for n in ('Setup.exe','Uninstall.exe','ODK/ODK.exe','Script/Launchers/ORBIT.exe','Script/Launchers/Splash.exe','Script/Python/python.exe','Script/Python/pythonw.exe','Script/Python/DLLs/_tkinter.pyd','Script/Python/LICENSE.txt','Script/RuntimeSeed/ORBIT-RD.exe'):
+            if n not in files: raise ValueError('Missing mandatory component: '+n)
+        for n,e in files.items():
+            p=final/n
+            if p.stat().st_size!=e['bytes'] or digest(p)!=e['sha256']: raise ValueError('Final hash mismatch: '+n)
+        changed={n for n,e in original.items() if files.get(n)!=e}
+        allowed={'Read me/Bienvenue.txt','Script/Composants/scripts/public_release/standalone.py','Script/Composants/scripts/public_release/layout.py'}
+        if changed!=allowed: raise ValueError('Unexpected changes to RC1: '+str(changed))
+        new=set(files)-set(original)
+        if any(not n.startswith(('Script/Python/','Script/Wheels/','Script/RuntimeSeed/')) for n in new): raise ValueError('Unexpected packaged files')
+        if any(n.casefold().endswith(('/activity.db','/settings.json','/odk_local.log','/modular_local.log')) for n in new): raise ValueError('Private data in runtime')
+        for n in ('Script/Python','Script/Wheels','Script/RuntimeSeed'):
+            if not any(x.startswith(n+'/') for x in new): raise ValueError('Missing autonomous component')
+        wheels=[n for n in new if n.startswith('Script/Wheels/') and n.endswith('.whl')]
+        for pkg in ('pyside6_essentials','shiboken6','pywin32','psutil','coverage','pyinstaller'):
+            if not any(Path(n).name.lower().startswith(pkg+'-') for n in wheels): raise ValueError('Missing wheel: '+pkg)
+        audit={'status':'CANDIDAT_NON_GA','source_sha256':EXPECTED,'zip_sha256':digest(target),'bytes':target.stat().st_size,'files_verified':len(files),'original_files_unchanged':len(original)-len(changed),'modified_original_files':sorted(changed),'wheel_count':len(wheels),'bundled_python':sys.version.split()[0],'runtime_seed':'OK','receiver_setup_and_odk':'OK','clean_vm_offline':'NON_EXECUTE','signature':'NON_SIGNE'}
+        (output/'AUDIT_AUTONOME.json').write_text(json.dumps(audit,indent=2)+'\n',encoding='utf-8')
+        (output/'SHA256.txt').write_text(audit['zip_sha256']+'  '+NAME+'\n',encoding='ascii')
+        print(json.dumps(audit,indent=2),flush=True)
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('source',type=Path);p.add_argument('python_home',type=Path);p.add_argument('output',type=Path);a=p.parse_args()
+    build(a.source.resolve(),a.python_home.resolve(),a.output.resolve())

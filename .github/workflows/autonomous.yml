@@ -1,0 +1,55 @@
+name: ORBIT 5.0.1 - Autonomous Windows candidate
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'autonomous/**'
+      - '.github/workflows/autonomous.yml'
+permissions:
+  contents: write
+concurrency:
+  group: orbit-autonomous-candidate
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Fetch exact published uninstaller candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force input, output | Out-Null
+          gh release download v5.0.1-rc1 --repo "$env:GITHUB_REPOSITORY" --pattern ORBIT_5.0.1_NEXUS_CANDIDAT.zip --dir input
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Produce runtime and test bundled Python, Setup and ODK
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          $homePath=python -c "import sys; print(sys.base_prefix)"
+          python -u autonomous/build.py input/ORBIT_5.0.1_NEXUS_CANDIDAT.zip "$homePath" output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-5.0.1-autonomous-candidate
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish autonomous pre-release after every gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag='v5.0.1-rc2'
+          gh release view $tag --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Refusing to overwrite an existing release.' }
+          gh release create $tag output/ORBIT_5.0.1_NEXUS_AUTONOME.zip output/SHA256.txt output/AUDIT_AUTONOME.json --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --prerelease --title "ORBIT 5.0.1 - Candidat autonome Windows x64" --notes "Python/Tk, roues hors ligne et runtime natif inclus. Setup, Splash, ODK et Uninstall originaux conserves. Tests producteur et copie receveur valides. Installation sur VM vierge sans reseau et revue des licences tierces encore requises. Non signe, non GA."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
