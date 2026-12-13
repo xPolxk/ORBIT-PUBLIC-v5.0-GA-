@@ -10,9 +10,10 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from setup_compact import rebuild_setup, patch_shortcut
 
 EXPECTED='9e82a16e05b3d910cc198f6f8b3dd6488373e001d9f4cb24baab03c28b591af4'
-NAME='ORBIT_5.0.1_NEXUS_AUTONOME_RC3.zip'
+NAME='ORBIT_5.0.1_NEXUS_AUTONOME_RC4.zip'
 MANIFEST='Script/PUBLIC_MANIFEST.json'
 SOURCE_ROOT='ORBIT_NEXUS_MAIN'
 def digest(path):
@@ -63,6 +64,8 @@ def build(source,python_home,output):
         modular=comp/'scripts/setup_modular.py'
         gui=comp/'scripts/public_release/setup_gui.py'
         tests=comp/'tests/test_setup_modular.py'
+        setup_src,setup_exe=rebuild_setup(root,patch)
+        patch_shortcut(gui)
         # Same-volume staging at the public root, instead of nesting a temporary
         # directory + native-import under Script/Composants. Keep atomic rename.
         patch(modular,"def deploy(root, log, tracker,",'''def import_workspace(root):
@@ -132,7 +135,10 @@ def deploy(root, log, tracker,''')
         env['PIP_NO_INDEX']='1'
         env['PIP_FIND_LINKS']=(receiver/'Script/Wheels').resolve().as_uri()
         env['PIP_DISABLE_PIP_VERSION_CHECK']='1'
-        run([receiver/'Script/Python/python.exe','-I','-u',root/'scripts/public_release/setup_gui.py','--native-install',receiver],root,env)
+        result=subprocess.run([str(receiver/'Script/Python/python.exe'),'-I','-u',str(root/'scripts/public_release/setup_gui.py'),'--native-install',str(receiver),'--shortcut'],cwd=root,env=env,check=True,timeout=2400,capture_output=True,text=True,encoding='utf-8')
+        print(result.stdout,flush=True)
+        events=[json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
+        if not any(e.get('kind')=='success' and e.get('warning')=='' for e in events): raise ValueError('Native receiver shortcut not confirmed')
         if not (receiver/'ORBIT.exe').is_file(): raise ValueError('Le backend natif n a pas active ORBIT.')
         probe = "import sys,os; from pathlib import Path; sys.path.insert(0,str(Path.cwd())); from scripts import setup_modular as m; f=open(os.devnull,'w',encoding='utf-8'); p=m.prepare_python(Path.cwd(),f,include_odk=True); f.close(); print(p)"
         run([receiver/'Script/Python/python.exe','-I','-c',probe],root,env)
@@ -145,7 +151,7 @@ def deploy(root, log, tracker,''')
         patch(producer,"        original['Read me/Bienvenue.txt']=",'''        with note.open('a',encoding='utf-8') as stream:
             stream.write("\\n5.0.1 : Uninstall.exe est inclus. Quittez ORBIT et ODK, puis choisissez standard (conservation AppData) ou complete (retrait des donnees ORBIT identifiees de ce compte, avec confirmation). Sauvegardez vos rapports et exports. Les journaux Windows et donnees des navigateurs ne sont pas effaces. Les binaires ne sont pas signes. Le paquet est un candidat de qualification. Pour eviter la limite Windows des chemins, extraire dans un dossier court proche de votre profil utilisateur.\\n")
         original['Read me/Bienvenue.txt']=''')
-        for p in (producer,layout,modular,gui,tests):
+        for p in (producer,layout,modular,gui,tests,setup_src,setup_exe):
             n=p.relative_to(root).as_posix()
             inv['files'][n]={'bytes':p.stat().st_size,'sha256':digest(p)}
         (root/MANIFEST).write_text(json.dumps(inv,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -159,7 +165,7 @@ def deploy(root, log, tracker,''')
             p=final/n
             if p.stat().st_size!=e['bytes'] or digest(p)!=e['sha256']: raise ValueError('Final hash mismatch: '+n)
         changed={n for n,e in original.items() if files.get(n)!=e}
-        allowed={'Read me/Bienvenue.txt','Script/Composants/scripts/public_release/standalone.py','Script/Composants/scripts/public_release/layout.py','Script/Composants/scripts/setup_modular.py','Script/Composants/scripts/public_release/setup_gui.py','Script/Composants/tests/test_setup_modular.py'}
+        allowed={'Setup.exe','Script/Composants/scripts/public_release/native_ui/main.go','Read me/Bienvenue.txt','Script/Composants/scripts/public_release/standalone.py','Script/Composants/scripts/public_release/layout.py','Script/Composants/scripts/setup_modular.py','Script/Composants/scripts/public_release/setup_gui.py','Script/Composants/tests/test_setup_modular.py'}
         if changed!=allowed: raise ValueError('Unexpected changes to RC1: '+str(changed))
         new=set(files)-set(original)
         if any(not n.startswith(('Script/Python/','Script/Wheels/','Script/RuntimeSeed/')) for n in new): raise ValueError('Unexpected packaged files')
@@ -169,7 +175,7 @@ def deploy(root, log, tracker,''')
         wheels=[n for n in new if n.startswith('Script/Wheels/') and n.endswith('.whl')]
         for pkg in ('pyside6_essentials','shiboken6','pywin32','psutil','coverage','pyinstaller'):
             if not any(Path(n).name.lower().startswith(pkg+'-') for n in wheels): raise ValueError('Missing wheel: '+pkg)
-        audit={'status':'CANDIDAT_NON_GA','source_sha256':EXPECTED,'zip_sha256':digest(target),'bytes':target.stat().st_size,'files_verified':len(files),'original_files_unchanged':len(original)-len(changed),'modified_original_files':sorted(changed),'wheel_count':len(wheels),'bundled_python':sys.version.split()[0],'runtime_seed':'OK','receiver_setup_and_odk':'OK','clean_vm_offline':'NON_EXECUTE','signature':'NON_SIGNE'}
+        audit={'status':'CANDIDAT_NON_GA','source_sha256':EXPECTED,'zip_sha256':digest(target),'bytes':target.stat().st_size,'files_verified':len(files),'original_files_unchanged':len(original)-len(changed),'modified_original_files':sorted(changed),'wheel_count':len(wheels),'bundled_python':sys.version.split()[0],'runtime_seed':'OK','receiver_setup_and_odk':'OK','setup_compact':'OK','desktop_shortcut':'OK','clean_vm_offline':'NON_EXECUTE','signature':'NON_SIGNE'}
         (output/'AUDIT_AUTONOME.json').write_text(json.dumps(audit,indent=2)+'\n',encoding='utf-8')
         (output/'SHA256.txt').write_text(audit['zip_sha256']+'  '+NAME+'\n',encoding='ascii')
         print(json.dumps(audit,indent=2),flush=True)

@@ -16,6 +16,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -48,8 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag='v5.0.1-rc3'
+          $tag='v5.0.1-rc4'
           gh release view $tag --repo "$env:GITHUB_REPOSITORY" *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Refusing to overwrite an existing release.' }
-          gh release create $tag output/ORBIT_5.0.1_NEXUS_AUTONOME_RC3.zip output/SHA256.txt output/AUDIT_AUTONOME.json --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --prerelease --title "ORBIT 5.0.1 - Candidat autonome Windows x64" --notes "Python/Tk, roues hors ligne et runtime natif inclus. Setup, Splash, ODK et Uninstall originaux conserves. Staging raccourci et controle MAX_PATH. Tests producteur et copie receveur valides. Installation sur VM vierge sans reseau et revue des licences tierces encore requises. Non signe, non GA."
+          gh release create $tag output/ORBIT_5.0.1_NEXUS_AUTONOME_RC4.zip output/SHA256.txt output/AUDIT_AUTONOME.json --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --prerelease --title "ORBIT 5.0.1 - Candidat autonome Windows x64" --notes "Python/Tk, roues hors ligne et runtime natif inclus. Setup compact avec les 25 images originales; raccourci Bureau autonome. Splash, ODK et Uninstall originaux conserves. Staging raccourci et controle MAX_PATH. Tests producteur et copie receveur valides. Installation sur VM vierge sans reseau et revue des licences tierces encore requises. Non signe, non GA."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
