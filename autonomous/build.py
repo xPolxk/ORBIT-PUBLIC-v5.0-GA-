@@ -40,7 +40,15 @@ def build(source,python_home,output):
     if digest(source)!=EXPECTED: raise ValueError('RC1 ZIP does not match the published digest')
     output.mkdir(parents=True,exist_ok=True)
     target=output/NAME
-    with tempfile.TemporaryDirectory(prefix='orbit-rc2-') as tmp:
+    # Windows hosted runners may expose TEMP as an 8.3 alias (RUNNER~1).
+    # All fixtures and the producer must use one canonical long path, without
+    # weakening application path exclusions or skipping tests.
+    canonical_temp=Path(tempfile.gettempdir()).resolve(strict=True)
+    for name in ('TEMP','TMP','TMPDIR'):
+        os.environ[name]=str(canonical_temp)
+    tempfile.tempdir=str(canonical_temp)
+    print('Canonical Windows temporary directory configured.',flush=True)
+    with tempfile.TemporaryDirectory(prefix='orbit-rc2-',dir=canonical_temp) as tmp:
         base=Path(tmp); root=extract(source,base,SOURCE_ROOT)
         comp=root/'Script/Composants'
         inv=json.loads((root/MANIFEST).read_text(encoding='utf-8'))
