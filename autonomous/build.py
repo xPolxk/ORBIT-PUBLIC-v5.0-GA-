@@ -11,9 +11,10 @@ import sys
 import tempfile
 import zipfile
 from setup_compact import rebuild_setup, patch_shortcut
+from glass_default import patch_workspace_glass
 
 EXPECTED='9e82a16e05b3d910cc198f6f8b3dd6488373e001d9f4cb24baab03c28b591af4'
-NAME='ORBIT_5.0.1_NEXUS_AUTONOME_RC4.zip'
+NAME='ORBIT_5.0.1_NEXUS_AUTONOME_RC5.zip'
 MANIFEST='Script/PUBLIC_MANIFEST.json'
 SOURCE_ROOT='ORBIT_NEXUS_MAIN'
 def digest(path):
@@ -66,6 +67,7 @@ def build(source,python_home,output):
         tests=comp/'tests/test_setup_modular.py'
         setup_src,setup_exe=rebuild_setup(root,patch)
         patch_shortcut(gui)
+        glass_paths=patch_workspace_glass(comp,patch)
         # Same-volume staging at the public root, instead of nesting a temporary
         # directory + native-import under Script/Composants. Keep atomic rename.
         patch(modular,"def deploy(root, log, tracker,",'''def import_workspace(root):
@@ -151,7 +153,7 @@ def deploy(root, log, tracker,''')
         patch(producer,"        original['Read me/Bienvenue.txt']=",'''        with note.open('a',encoding='utf-8') as stream:
             stream.write("\\n5.0.1 : Uninstall.exe est inclus. Quittez ORBIT et ODK, puis choisissez standard (conservation AppData) ou complete (retrait des donnees ORBIT identifiees de ce compte, avec confirmation). Sauvegardez vos rapports et exports. Les journaux Windows et donnees des navigateurs ne sont pas effaces. Les binaires ne sont pas signes. Le paquet est un candidat de qualification. Pour eviter la limite Windows des chemins, extraire dans un dossier court proche de votre profil utilisateur.\\n")
         original['Read me/Bienvenue.txt']=''')
-        for p in (producer,layout,modular,gui,tests,setup_src,setup_exe):
+        for p in (producer,layout,modular,gui,tests,setup_src,setup_exe,*glass_paths):
             n=p.relative_to(root).as_posix()
             inv['files'][n]={'bytes':p.stat().st_size,'sha256':digest(p)}
         (root/MANIFEST).write_text(json.dumps(inv,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -166,6 +168,7 @@ def deploy(root, log, tracker,''')
             if p.stat().st_size!=e['bytes'] or digest(p)!=e['sha256']: raise ValueError('Final hash mismatch: '+n)
         changed={n for n,e in original.items() if files.get(n)!=e}
         allowed={'Setup.exe','Script/Composants/scripts/public_release/native_ui/main.go','Read me/Bienvenue.txt','Script/Composants/scripts/public_release/standalone.py','Script/Composants/scripts/public_release/layout.py','Script/Composants/scripts/setup_modular.py','Script/Composants/scripts/public_release/setup_gui.py','Script/Composants/tests/test_setup_modular.py'}
+        allowed.update(p.relative_to(root).as_posix() for p in glass_paths)
         if changed!=allowed: raise ValueError('Unexpected changes to RC1: '+str(changed))
         new=set(files)-set(original)
         if any(not n.startswith(('Script/Python/','Script/Wheels/','Script/RuntimeSeed/')) for n in new): raise ValueError('Unexpected packaged files')
