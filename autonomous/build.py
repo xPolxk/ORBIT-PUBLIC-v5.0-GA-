@@ -50,7 +50,7 @@ def build(source,python_home,output):
             if p.stat().st_size!=e['bytes'] or digest(p)!=e['sha256']: raise ValueError('RC1 component mismatch: '+n)
         producer=comp/'scripts/public_release/standalone.py'
         layout=comp/'scripts/public_release/layout.py'
-        patch(producer,"'PUBLIC-BIS.3-AUTONOME'","'PUBLIC-5.0.1-AUTONOME'")
+        patch(producer,"'PUBLIC-BIS.3-AUTONOME'","('PUBLIC-5.0.1-AUTONOME' if 'Uninstall.exe' in original else 'PUBLIC-BIS.3-AUTONOME')")
         patch(layout,"data.get('candidate')=='PUBLIC-5.0.1-CANDIDATE'","data.get('candidate') in ('PUBLIC-5.0.1-CANDIDATE','PUBLIC-5.0.1-AUTONOME')")
         # Keep the native GUI unchanged, exercise the same Python backend and require
         # its genuine success event. Then prepare the actual ODK venv without PyPI.
