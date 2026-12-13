@@ -98,7 +98,7 @@ def import_path_budget(root, seed):
 
 
 def deploy(root, log, tracker,''')
-        patch(modular,"    with tempfile.TemporaryDirectory(prefix='.orbit-modular-',dir=root) as tmp:\n        work=Path(tmp)","    if seed is not None: import_path_budget(root,seed)\n    with tempfile.TemporaryDirectory(prefix='.o-' if seed is not None else '.orbit-modular-',dir=import_workspace(root) if seed is not None else root) as tmp:\n        work=Path(tmp)")
+        patch(modular,"    with tempfile.TemporaryDirectory(prefix='.orbit-modular-',dir=root) as tmp:\n        work=Path(tmp)","    if seed is not None and import_workspace(root)!=root: import_path_budget(root,seed)\n    with tempfile.TemporaryDirectory(prefix='.o-' if seed is not None else '.orbit-modular-',dir=import_workspace(root) if seed is not None else root) as tmp:\n        work=Path(tmp)")
         # Report the precise reason directly in the existing native Setup dialog.
         patch(gui,"    root=dest/'Script/Composants'; emit('backend','Préparation et vérification des composants',0,7)","    root=dest/'Script/Composants'; emit('backend','Préparation et vérification des composants',0,7)\n    if (dest/'Script/RuntimeSeed').is_dir() and not (root/'ORBIT_RUNTIME').exists():\n        from scripts.setup_modular import import_path_budget\n        import_path_budget(root,dest/'Script/RuntimeSeed')")
         # Retain all historical tests. Add a regression for the shorter staging
